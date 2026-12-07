@@ -7,7 +7,7 @@ application_key = '<Your application key>'
 # Returns up to 1,000 hosts that reported in the last 3 hours, the maximum for a single request.
 # To list more hosts, page through the results with the start and count parameters:
 # https://docs.datadoghq.com/api/latest/hosts/get-all-hosts-for-your-organization/
-url = "https://api.datadoghq.com/api/v1/hosts"
+url = "https://app.datadoghq.com/api/v1/hosts"
 headers = {'DD-API-KEY': api_key, 'DD-APPLICATION-KEY': application_key, 'Accept-Charset': 'UTF-8'}
 params = {'from': int(time.time()) - 3 * 60 * 60, 'count': 1000, 'include_hosts_metadata': 'true'}
 r = requests.get(url, headers=headers, params=params)
