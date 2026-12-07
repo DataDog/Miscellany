@@ -1,12 +1,16 @@
 #!/usr/bin/python
-import requests, json, csv
+import requests, json, csv, time
 
 api_key = '<your API key>'
 application_key = '<Your application key>'
 
-url = "https://app.datadoghq.com/reports/v2/overview?api_key="+api_key+"&application_key="+application_key+"&window=3h&metrics=avg%3Asystem.cpu.idle%2Cavg%3Aaws.ec2.cpuutilization%2Cavg%3Avsphere.cpu.usage%2Cavg%3Aazure.vm.processor_total_pct_user_time%2Cavg%3Asystem.cpu.iowait%2Cavg%3Asystem.load.norm.15&with_apps=true&with_sources=true&with_aliases=true&with_meta=true&with_mute_status=true&with_tags=true"
-headers = {'content-type': 'application/json', 'Accept-Charset': 'UTF-8'}
-r = requests.get(url,headers=headers)
+# Returns up to 1,000 hosts that reported in the last 3 hours, the maximum for a single request.
+# To list more hosts, page through the results with the start and count parameters:
+# https://docs.datadoghq.com/api/latest/hosts/get-all-hosts-for-your-organization/
+url = "https://app.datadoghq.com/api/v1/hosts"
+headers = {'DD-API-KEY': api_key, 'DD-APPLICATION-KEY': application_key, 'Accept-Charset': 'UTF-8'}
+params = {'from': int(time.time()) - 3 * 60 * 60, 'count': 1000, 'include_hosts_metadata': 'true'}
+r = requests.get(url, headers=headers, params=params)
 
 print("status:", r.status_code)
 
@@ -18,7 +22,7 @@ def get_host_agentVersion(data):
 
 def agent_version(data):
 	host_agent = []
-	for hosts in data["rows"]:
+	for hosts in data["host_list"]:
 		if "agent_version" in hosts["meta"]:
 			
 			#if you want to get hosts that have the 5.10.1 version of the agent running on it. 

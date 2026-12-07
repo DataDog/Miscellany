@@ -47,28 +47,32 @@ def remove_host_tags_by_source(hostname, source, session):
 # main
 s = requests.session()
 
-s.params = {
-    'api_key': API_KEY,
-    'application_key': APPLICATION_KEY
-}
+s.headers.update({
+    'DD-API-KEY': API_KEY,
+    'DD-APPLICATION-KEY': APPLICATION_KEY
+})
+s.params = {}
 
 if REMOVE_FROM_ALL_HOSTS is True:
-    perma_link = 'https://app.{}/reports/v2/overview'.format(SITES.get(SITE, SITES['US1']))
-    perma_content = s.request(
-        method='GET', url=perma_link, params=s.params
+    # Returns up to 1,000 hosts, the maximum for a single request.
+    # To remove tags from more hosts, page through the results with the start and count parameters:
+    # https://docs.datadoghq.com/api/latest/hosts/get-all-hosts-for-your-organization/
+    hosts_endpt = 'https://app.{}/api/v1/hosts'.format(SITES.get(SITE, SITES['US1']))
+    hosts_content = s.request(
+        method='GET', url=hosts_endpt, params={'count': 1000}
     ).text
-    perma_json = json.loads(perma_content)
+    hosts_json = json.loads(hosts_content)
 
-    # if 'errors' in perma_json:
-    #     print(perma_json)
+    # if 'errors' in hosts_json:
+    #     print(hosts_json)
     # else:
-    for host in perma_json.get('rows', []):
+    for host in hosts_json.get('host_list', []):
         host_name = host['host_name']
         if TAG_SOURCE.lower() in set(s.lower() for s in host['tags_by_source']):
             remove_host_tags_by_source(host_name, TAG_SOURCE, s)
         else:
             print("no %s tags in %s, skipping." % (TAG_SOURCE, host_name))
-        
+
 else:
     for host in HOSTS:
         remove_host_tags_by_source(host, TAG_SOURCE, s)
