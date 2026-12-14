@@ -4,9 +4,6 @@
 # their AWS integration and if they no longer want to see AWS tags associated
 # with the hosts that still run datadog-agents.
 
-#standard libraries
-import json
-
 # 3rd Party
 import requests
 
@@ -51,21 +48,23 @@ s.headers.update({
     'DD-API-KEY': API_KEY,
     'DD-APPLICATION-KEY': APPLICATION_KEY
 })
-s.params = {}
 
 if REMOVE_FROM_ALL_HOSTS is True:
     # Returns up to 1,000 hosts, the maximum for a single request.
     # To remove tags from more hosts, page through the results with the start and count parameters:
     # https://docs.datadoghq.com/api/latest/hosts/get-all-hosts-for-your-organization/
     hosts_endpt = 'https://app.{}/api/v1/hosts'.format(SITES.get(SITE, SITES['US1']))
-    hosts_content = s.request(
+    hosts_res = s.request(
         method='GET', url=hosts_endpt, params={'count': 1000}
-    ).text
-    hosts_json = json.loads(hosts_content)
+    )
+    if not hosts_res.ok:
+        print('Failed to list hosts (%s): %s' % (hosts_res.status_code, hosts_res.text))
+        raise SystemExit(1)
+    hosts_json = hosts_res.json()
 
-    # if 'errors' in hosts_json:
-    #     print(hosts_json)
-    # else:
+    if hosts_json.get('total_matching', 0) > hosts_json.get('total_returned', 0):
+        print("Warning: only %s of %s hosts were checked. Use start/count to page through the rest." % (hosts_json['total_returned'], hosts_json['total_matching']))
+
     for host in hosts_json.get('host_list', []):
         host_name = host['host_name']
         if TAG_SOURCE.lower() in set(s.lower() for s in host['tags_by_source']):

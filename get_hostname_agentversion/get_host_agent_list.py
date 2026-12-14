@@ -1,5 +1,5 @@
 #!/usr/bin/python
-import requests, json, csv, time
+import requests, json, csv
 
 api_key = '<your API key>'
 application_key = '<Your application key>'
@@ -9,7 +9,7 @@ application_key = '<Your application key>'
 # https://docs.datadoghq.com/api/latest/hosts/get-all-hosts-for-your-organization/
 url = "https://app.datadoghq.com/api/v1/hosts"
 headers = {'DD-API-KEY': api_key, 'DD-APPLICATION-KEY': application_key, 'Accept-Charset': 'UTF-8'}
-params = {'from': int(time.time()) - 3 * 60 * 60, 'count': 1000, 'include_hosts_metadata': 'true'}
+params = {'count': 1000, 'include_hosts_metadata': 'true'}
 r = requests.get(url, headers=headers, params=params)
 
 print("status:", r.status_code)
