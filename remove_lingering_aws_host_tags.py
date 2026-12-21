@@ -4,9 +4,6 @@
 # their AWS integration and if they no longer want to see AWS tags associated
 # with the hosts that still run datadog-agents.
 
-#standard libraries
-import json
-
 # 3rd Party
 import requests
 
@@ -44,31 +41,48 @@ def remove_host_tags_by_source(hostname, source, session):
     print('removed %s tags from %s with response: %s' % (TAG_SOURCE, hostname, res))
 
 
+def list_all_hosts(session):
+    # The API returns at most 1,000 hosts per request, so page through the
+    # results with start and count until every host has been listed:
+    # https://docs.datadoghq.com/api/latest/hosts/get-all-hosts-for-your-organization/
+    hosts_endpt = 'https://app.{}/api/v1/hosts'.format(SITES.get(SITE, SITES['US1']))
+    page_size = 1000
+    host_list = []
+    while True:
+        hosts_res = session.request(
+            method='GET', url=hosts_endpt, params={'start': len(host_list), 'count': page_size}
+        )
+        if not hosts_res.ok:
+            print('Failed to list hosts (%s): %s' % (hosts_res.status_code, hosts_res.text))
+            raise SystemExit(1)
+        page = hosts_res.json()
+        hosts = page.get('host_list', [])
+        host_list.extend(hosts)
+
+        got_every_host = len(host_list) >= page.get('total_matching', 0)
+        was_last_page = len(hosts) < page_size
+        if got_every_host or was_last_page:
+            break
+    print('found %s hosts' % len(host_list))
+    return host_list
+
+
 # main
 s = requests.session()
 
-s.params = {
-    'api_key': API_KEY,
-    'application_key': APPLICATION_KEY
-}
+s.headers.update({
+    'DD-API-KEY': API_KEY,
+    'DD-APPLICATION-KEY': APPLICATION_KEY
+})
 
 if REMOVE_FROM_ALL_HOSTS is True:
-    perma_link = 'https://app.{}/reports/v2/overview'.format(SITES.get(SITE, SITES['US1']))
-    perma_content = s.request(
-        method='GET', url=perma_link, params=s.params
-    ).text
-    perma_json = json.loads(perma_content)
-
-    # if 'errors' in perma_json:
-    #     print(perma_json)
-    # else:
-    for host in perma_json.get('rows', []):
+    for host in list_all_hosts(s):
         host_name = host['host_name']
         if TAG_SOURCE.lower() in set(s.lower() for s in host['tags_by_source']):
             remove_host_tags_by_source(host_name, TAG_SOURCE, s)
         else:
             print("no %s tags in %s, skipping." % (TAG_SOURCE, host_name))
-        
+
 else:
     for host in HOSTS:
         remove_host_tags_by_source(host, TAG_SOURCE, s)
