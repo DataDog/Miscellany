@@ -4,15 +4,31 @@ import requests, json, csv
 api_key = '<your API key>'
 application_key = '<Your application key>'
 
-# Returns up to 1,000 hosts that reported in the last 3 hours, the maximum for a single request.
-# To list more hosts, page through the results with the start and count parameters:
+# Lists every host that reported in the last 3 hours. The API returns at most
+# 1,000 hosts per request, so this pages through the results with start and count:
 # https://docs.datadoghq.com/api/latest/hosts/get-all-hosts-for-your-organization/
 url = "https://app.datadoghq.com/api/v1/hosts"
 headers = {'DD-API-KEY': api_key, 'DD-APPLICATION-KEY': application_key, 'Accept-Charset': 'UTF-8'}
-params = {'count': 1000, 'include_hosts_metadata': 'true'}
-r = requests.get(url, headers=headers, params=params)
+PAGE_SIZE = 1000
 
-print("status:", r.status_code)
+def list_all_hosts():
+	host_list = []
+	start = 0
+	while True:
+		params = {'start': start, 'count': PAGE_SIZE, 'include_hosts_metadata': 'true'}
+		r = requests.get(url, headers=headers, params=params)
+		print("status:", r.status_code)
+		if r.status_code != 200:
+			print("Failed to list hosts:", r.text)
+			return None
+		page = r.json()
+		hosts = page.get("host_list", [])
+		host_list.extend(hosts)
+		start += len(hosts)
+		if len(hosts) < PAGE_SIZE or start >= page.get("total_matching", 0):
+			break
+	print("listed %d hosts" % len(host_list))
+	return {"host_list": host_list, "total_matching": len(host_list)}
 
 def get_host_agentVersion(data):
 	host_agent = agent_version(data)
@@ -35,9 +51,9 @@ def agent_version(data):
 	print("extract host and agent version")
 	return host_agent	
 
-if r.status_code == 200:
-	data = r.json()
+data = list_all_hosts()
+if data is not None:
 	with open ("JSON_API_permalink.json",'w') as outfile:
-		json.dump(r.json(), outfile)
+		json.dump(data, outfile)
 	print("saved JSON_API_permalink.json")
 	get_host_agentVersion(data)

@@ -41,6 +41,31 @@ def remove_host_tags_by_source(hostname, source, session):
     print('removed %s tags from %s with response: %s' % (TAG_SOURCE, hostname, res))
 
 
+def list_all_hosts(session):
+    # The API returns at most 1,000 hosts per request, so page through the
+    # results with start and count until every host has been listed:
+    # https://docs.datadoghq.com/api/latest/hosts/get-all-hosts-for-your-organization/
+    hosts_endpt = 'https://app.{}/api/v1/hosts'.format(SITES.get(SITE, SITES['US1']))
+    page_size = 1000
+    host_list = []
+    start = 0
+    while True:
+        hosts_res = session.request(
+            method='GET', url=hosts_endpt, params={'start': start, 'count': page_size}
+        )
+        if not hosts_res.ok:
+            print('Failed to list hosts (%s): %s' % (hosts_res.status_code, hosts_res.text))
+            raise SystemExit(1)
+        page = hosts_res.json()
+        hosts = page.get('host_list', [])
+        host_list.extend(hosts)
+        start += len(hosts)
+        if len(hosts) < page_size or start >= page.get('total_matching', 0):
+            break
+    print('found %s hosts' % len(host_list))
+    return host_list
+
+
 # main
 s = requests.session()
 
@@ -50,22 +75,9 @@ s.headers.update({
 })
 
 if REMOVE_FROM_ALL_HOSTS is True:
-    # Returns up to 1,000 hosts, the maximum for a single request.
-    # To remove tags from more hosts, page through the results with the start and count parameters:
-    # https://docs.datadoghq.com/api/latest/hosts/get-all-hosts-for-your-organization/
-    hosts_endpt = 'https://app.{}/api/v1/hosts'.format(SITES.get(SITE, SITES['US1']))
-    hosts_res = s.request(
-        method='GET', url=hosts_endpt, params={'count': 1000}
-    )
-    if not hosts_res.ok:
-        print('Failed to list hosts (%s): %s' % (hosts_res.status_code, hosts_res.text))
-        raise SystemExit(1)
-    hosts_json = hosts_res.json()
-
-    if hosts_json.get('total_matching', 0) > hosts_json.get('total_returned', 0):
-        print("Warning: only %s of %s hosts were checked. Use start/count to page through the rest." % (hosts_json['total_returned'], hosts_json['total_matching']))
-
-    for host in hosts_json.get('host_list', []):
+    # List every host before removing anything: remove_host_tags_by_source
+    # adds a 'source' param to the session, which would leak into later page requests.
+    for host in list_all_hosts(s):
         host_name = host['host_name']
         if TAG_SOURCE.lower() in set(s.lower() for s in host['tags_by_source']):
             remove_host_tags_by_source(host_name, TAG_SOURCE, s)
