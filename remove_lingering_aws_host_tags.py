@@ -75,8 +75,6 @@ s.headers.update({
 })
 
 if REMOVE_FROM_ALL_HOSTS is True:
-    # List every host before removing anything: remove_host_tags_by_source
-    # adds a 'source' param to the session, which would leak into later page requests.
     for host in list_all_hosts(s):
         host_name = host['host_name']
         if TAG_SOURCE.lower() in set(s.lower() for s in host['tags_by_source']):

@@ -8,7 +8,7 @@ application_key = '<Your application key>'
 # 1,000 hosts per request, so this pages through the results with start and count:
 # https://docs.datadoghq.com/api/latest/hosts/get-all-hosts-for-your-organization/
 url = "https://app.datadoghq.com/api/v1/hosts"
-headers = {'DD-API-KEY': api_key, 'DD-APPLICATION-KEY': application_key, 'Accept-Charset': 'UTF-8'}
+headers = {'DD-API-KEY': api_key, 'DD-APPLICATION-KEY': application_key}
 PAGE_SIZE = 1000
 
 def list_all_hosts():
