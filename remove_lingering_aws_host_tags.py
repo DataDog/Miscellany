@@ -48,10 +48,9 @@ def list_all_hosts(session):
     hosts_endpt = 'https://app.{}/api/v1/hosts'.format(SITES.get(SITE, SITES['US1']))
     page_size = 1000
     host_list = []
-    start = 0
     while True:
         hosts_res = session.request(
-            method='GET', url=hosts_endpt, params={'start': start, 'count': page_size}
+            method='GET', url=hosts_endpt, params={'start': len(host_list), 'count': page_size}
         )
         if not hosts_res.ok:
             print('Failed to list hosts (%s): %s' % (hosts_res.status_code, hosts_res.text))
@@ -59,8 +58,10 @@ def list_all_hosts(session):
         page = hosts_res.json()
         hosts = page.get('host_list', [])
         host_list.extend(hosts)
-        start += len(hosts)
-        if len(hosts) < page_size or start >= page.get('total_matching', 0):
+
+        got_every_host = len(host_list) >= page.get('total_matching', 0)
+        was_last_page = len(hosts) < page_size
+        if got_every_host or was_last_page:
             break
     print('found %s hosts' % len(host_list))
     return host_list

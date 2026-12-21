@@ -13,9 +13,8 @@ PAGE_SIZE = 1000
 
 def list_all_hosts():
 	host_list = []
-	start = 0
 	while True:
-		params = {'start': start, 'count': PAGE_SIZE, 'include_hosts_metadata': 'true'}
+		params = {'start': len(host_list), 'count': PAGE_SIZE, 'include_hosts_metadata': 'true'}
 		r = requests.get(url, headers=headers, params=params)
 		print("status:", r.status_code)
 		if r.status_code != 200:
@@ -24,8 +23,10 @@ def list_all_hosts():
 		page = r.json()
 		hosts = page.get("host_list", [])
 		host_list.extend(hosts)
-		start += len(hosts)
-		if len(hosts) < PAGE_SIZE or start >= page.get("total_matching", 0):
+
+		got_every_host = len(host_list) >= page.get("total_matching", 0)
+		was_last_page = len(hosts) < PAGE_SIZE
+		if got_every_host or was_last_page:
 			break
 	print("listed %d hosts" % len(host_list))
 	return {"host_list": host_list, "total_matching": len(host_list)}
